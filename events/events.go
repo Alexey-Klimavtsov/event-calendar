@@ -1,32 +1,57 @@
 package events
 
 import (
-	"errors"
 	"time"
 
-	"github.com/araddon/dateparse"
+	"github.com/Alexey-Klimavtsov/event-calendar/reminder"
 	"github.com/google/uuid"
 )
 
 type Event struct {
-	ID      string
-	Title   string
-	StartAt time.Time
+	ID       string    `json:"id"`
+	Title    string    `json:"title"`
+	StartAt  time.Time `json:"start_at"`
+	Priority Priority
+	Reminder *reminder.Reminder
 }
 
-func NewEvent(title string, dateStr string) (Event, error) {
-	if !IsValidTitle(title) {
-		return Event{}, errors.New("не корректное название события")
-	}
-	date, err := dateparse.ParseAny(dateStr)
+func NewEvent(title string, dateStr string, priority Priority) (*Event, error) {
+	date, err := ValidateEventData(title, dateStr, priority)
 	if err != nil {
-		return Event{}, errors.New("неверный формат даты")
+		return &Event{}, err
 	}
-	return Event{
-		ID:      getNextID(),
-		Title:   title,
-		StartAt: date,
+
+	return &Event{
+		ID:       getNextID(),
+		Title:    title,
+		StartAt:  date,
+		Priority: priority,
+		Reminder: nil,
 	}, nil
+}
+
+func (e *Event) UpdateEvent(title string, dateStr string, priority Priority) error {
+	date, err := ValidateEventData(title, dateStr, priority)
+	if err != nil {
+		return err
+	}
+
+	e.Title = title
+	e.StartAt = date
+	return nil
+}
+
+func (e *Event) AddReminder(message string, at time.Time) error {
+	reminder, err := reminder.NewReminder(message, at)
+	if err != nil {
+		return err
+	}
+	e.Reminder = reminder
+	return nil
+}
+
+func (e *Event) RemoveReminder() {
+	e.Reminder = nil
 }
 
 func getNextID() string {

@@ -1,46 +1,92 @@
 package calendar
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/Alexey-Klimavtsov/event-calendar/events"
+	"github.com/Alexey-Klimavtsov/event-calendar/storage"
 	"github.com/araddon/dateparse"
 )
 
-var eventsMap = make(map[string]events.Event)
+type Calendar struct {
+	calendarEvents map[string]*events.Event
+	storage        storage.Storage
+}
 
-func AddEvent(title string, dateStr string) (events.Event, error) {
-	e, err := events.NewEvent(title, dateStr)
+func NewCalendar(storage *storage.Storage) *Calendar {
+	return &Calendar{calendarEvents: make(map[string]*events.Event), storage: *storage}
+}
+
+func (c *Calendar) AddEvent(title string, dateStr string, priority events.Priority) (*events.Event, error) {
+	e, err := events.NewEvent(title, dateStr, priority)
 	if err != nil {
-		return events.Event{}, err
+		return &events.Event{}, err
 	}
-	eventsMap[e.ID] = e
+	c.calendarEvents[e.ID] = e
 	return e, nil
 }
 
-func EditEvent(key string, title string, dateStr string) {
+func (c *Calendar) EditEvent(id string, title string, dateStr string, priority events.Priority) error {
+	e, exist := c.calendarEvents[id]
+	if !exist {
+		return fmt.Errorf("event with key %q not found", id)
+	}
+
+	err := e.UpdateEvent(title, dateStr, priority)
+	return err
+}
+
+func (c *Calendar) DeleteEvent(id string) {
+	delete(c.calendarEvents, id)
+}
+
+func (c *Calendar) ShowEvents() {
+	countEvents := len(c.calendarEvents)
+	if countEvents == 0 {
+		fmt.Println("Список пуст")
+		return
+	}
+
+	fmt.Println("В списке", countEvents, "событий:")
+	for _, event := range c.calendarEvents {
+		fmt.Println("\t", event.Title, "-", event.StartAt.Format("2006-01-02 15:04"))
+	}
+}
+
+func (c *Calendar) Save() error {
+	data, err := json.Marshal(c.calendarEvents)
+	if err != nil {
+		fmt.Println("Ошибка сериализации:", err)
+		return err
+	}
+
+	err = c.storage.Save(data)
+	return err
+}
+
+func (c *Calendar) Load() error {
+	data, err := c.storage.Load()
+	if err != nil {
+		return err
+	}
+
+	err = json.Unmarshal(data, &c.calendarEvents)
+	return err
+}
+
+func (c *Calendar) setEventReminder(id string, message string, dateStr string) error {
 	date, err := dateparse.ParseAny(dateStr)
 	if err != nil {
-		fmt.Println("неверный формат даты")
-		return
+		return errors.New("неверный формат даты")
 	}
-	if !events.IsValidTitle(title) {
-		fmt.Println("не корректное название события")
-		return
-	}
-	event := eventsMap[key]
-	event.Title = title
-	event.StartAt = date
-	eventsMap[key] = event
-}
 
-func DeleteEvent(key string) {
-	delete(eventsMap, key)
-}
-
-func ShowEvents() {
-	fmt.Println("Список событий:")
-	for _, event := range eventsMap {
-		fmt.Println(event.Title, "-", event.StartAt.Format("2006-01-02 15:04"))
+	e, exist := c.calendarEvents[id]
+	if !exist {
+		return fmt.Errorf("event with key %q not found", id)
 	}
+
+	err = e.AddReminder(message, date)
+	return err
 }
