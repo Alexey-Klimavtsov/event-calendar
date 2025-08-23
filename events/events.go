@@ -1,6 +1,7 @@
 package events
 
 import (
+	"errors"
 	"time"
 
 	"github.com/Alexey-Klimavtsov/event-calendar/reminder"
@@ -38,10 +39,14 @@ func (e *Event) UpdateEvent(title string, dateStr string, priority Priority) err
 
 	e.Title = title
 	e.StartAt = date
+	e.Priority = priority
 	return nil
 }
 
 func (e *Event) AddReminder(message string, at time.Time) error {
+	if !IsValidTitle(message) {
+		return errors.New("не валидный заголовок события")
+	}
 	reminder, err := reminder.NewReminder(message, at)
 	if err != nil {
 		return err

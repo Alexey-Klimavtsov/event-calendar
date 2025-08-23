@@ -8,16 +8,15 @@ import (
 )
 
 func main() {
-	s := storage.NewStorage("calendar.json")
-	c := calendar.NewCalendar(s)
+	zs := storage.NewZipStorage("calendar.zip")
+	c := calendar.NewCalendar(zs)
 	loadErr := c.Load()
 	if loadErr != nil {
 		fmt.Println("Ошибка загрузки данных:", loadErr)
-		return
 	}
 	c.ShowEvents()
 
-	_, err := c.AddEvent("Лечь спать", "2025/08/03 12:30", "Hh")
+	_, err := c.AddEvent("Лечь спать", "2025/08/03 12:30", "low")
 	if err != nil {
 		fmt.Println("Ошибка добавления задачи", err)
 	}
@@ -39,8 +38,14 @@ func main() {
 
 	c.ShowEvents()
 	c.DeleteEvent(event3.ID)
-	c.EditEvent(event2.ID, "Me", "2025/08/03 12:30", "high")
-	c.EditEvent(event4.ID, "Сделать React", "2025/08/04 02:30", "high")
+	editErr1 := c.EditEvent(event2.ID, "mixt", "2025/08/03 12:30", "high")
+	if editErr1 != nil {
+		fmt.Println("Ошибка:", editErr1)
+	}
+	editErr2 := c.EditEvent(event4.ID, "Сделать React", "2025/08/04 02:30", "high")
+	if editErr2 != nil {
+		fmt.Println("Ошибка:", editErr2)
+	}
 	c.ShowEvents()
 
 	defer func() {

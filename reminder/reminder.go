@@ -4,8 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"time"
-
-	"github.com/Alexey-Klimavtsov/event-calendar/events"
 )
 
 type Reminder struct {
@@ -15,10 +13,6 @@ type Reminder struct {
 }
 
 func NewReminder(message string, at time.Time) (*Reminder, error) {
-	if !events.IsValidTitle(message) {
-		return nil, errors.New("не валидный заголовок события")
-	}
-
 	timeNow := time.Now()
 	if timeNow.After(at) {
 		return nil, errors.New("назначена прошедшая дата")

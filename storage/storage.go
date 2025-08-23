@@ -1,23 +1,15 @@
 package storage
 
-import "os"
+type Store interface {
+	Save(data []byte) error
+	Load() ([]byte, error)
+	GetFilename() string
+}
 
 type Storage struct {
 	filename string
 }
 
-func NewStorage(filename string) *Storage {
-	return &Storage{
-		filename: filename,
-	}
-}
-
-func (s *Storage) Save(data []byte) error {
-	err := os.WriteFile(s.filename, data, 0644)
-	return err
-}
-
-func (s *Storage) Load() ([]byte, error) {
-	data, err := os.ReadFile(s.filename)
-	return data, err
+func (s *Storage) GetFilename() string {
+	return s.filename
 }

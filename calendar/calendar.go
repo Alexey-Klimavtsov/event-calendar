@@ -12,11 +12,11 @@ import (
 
 type Calendar struct {
 	calendarEvents map[string]*events.Event
-	storage        storage.Storage
+	storage        storage.Store
 }
 
-func NewCalendar(storage *storage.Storage) *Calendar {
-	return &Calendar{calendarEvents: make(map[string]*events.Event), storage: *storage}
+func NewCalendar(s storage.Store) *Calendar {
+	return &Calendar{calendarEvents: make(map[string]*events.Event), storage: s}
 }
 
 func (c *Calendar) AddEvent(title string, dateStr string, priority events.Priority) (*events.Event, error) {

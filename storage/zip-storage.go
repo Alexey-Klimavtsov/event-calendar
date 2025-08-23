@@ -1,0 +1,50 @@
+package storage
+
+import (
+	"archive/zip"
+	"errors"
+	"io"
+	"os"
+)
+
+type ZipStorage struct {
+	*Storage
+}
+
+func NewZipStorage(filename string) *ZipStorage {
+	return &ZipStorage{
+		&Storage{filename: filename},
+	}
+}
+
+func (z *ZipStorage) Save(data []byte) error {
+	f, err := os.Create(z.filename)
+	defer f.Close()
+
+	zw := zip.NewWriter(f)
+	defer zw.Close()
+
+	w, err := zw.Create("zip-data")
+	_, err = w.Write(data)
+	return err
+}
+
+func (z *ZipStorage) Load() ([]byte, error) {
+	r, err := zip.OpenReader(z.filename)
+
+	if err != nil {
+		return nil, err
+	}
+
+	if len(r.File) == 0 {
+		return nil, errors.New("архив пуст")
+	}
+	defer r.Close()
+	file := r.File[0]
+	rc, err := file.Open()
+	if err != nil {
+		return nil, err
+	}
+	defer rc.Close()
+	return io.ReadAll(rc)
+}
