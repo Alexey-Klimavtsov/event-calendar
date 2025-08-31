@@ -4,16 +4,20 @@ import (
 	"fmt"
 
 	"github.com/Alexey-Klimavtsov/event-calendar/calendar"
+	"github.com/Alexey-Klimavtsov/event-calendar/cmd"
 	"github.com/Alexey-Klimavtsov/event-calendar/storage"
 )
 
 func main() {
-	zs := storage.NewZipStorage("calendar.zip")
-	c := calendar.NewCalendar(zs)
+	s := storage.NewJsonStorage("calendar.json")
+	c := calendar.NewCalendar(s)
 	loadErr := c.Load()
 	if loadErr != nil {
 		fmt.Println("Ошибка загрузки данных:", loadErr)
 	}
+
+	cli := cmd.NewCmd(c)
+	cli.Run()
 	c.ShowEvents()
 
 	_, err := c.AddEvent("Лечь спать", "2025/08/03 12:30", "low")

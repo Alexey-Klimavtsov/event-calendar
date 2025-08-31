@@ -90,3 +90,12 @@ func (c *Calendar) setEventReminder(id string, message string, dateStr string) e
 	err = e.AddReminder(message, date)
 	return err
 }
+
+func (c *Calendar) GetEvents() []events.Event {
+	var events []events.Event
+	for _, event := range c.calendarEvents {
+		events = append(events, *event)
+	}
+
+	return events
+}
