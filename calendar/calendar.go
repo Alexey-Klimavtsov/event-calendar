@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/Alexey-Klimavtsov/event-calendar/events"
 	"github.com/Alexey-Klimavtsov/event-calendar/storage"
@@ -76,15 +77,22 @@ func (c *Calendar) Load() error {
 	return err
 }
 
-func (c *Calendar) setEventReminder(id string, message string, dateStr string) error {
-	date, err := dateparse.ParseAny(dateStr)
-	if err != nil {
-		return errors.New("неверный формат даты")
+func (c *Calendar) SetEventReminder(id string, message string, dateStr string) error {
+	var duration time.Duration
+	date, err := dateparse.ParseLocal(dateStr)
+	duration, errDur := time.ParseDuration(dateStr)
+
+	if err != nil && errDur != nil {
+		return errors.New("неверный формат: введите время в формате даты или промежутка времени")
 	}
 
 	e, exist := c.calendarEvents[id]
 	if !exist {
 		return fmt.Errorf("event with key %q not found", id)
+	}
+
+	if errDur == nil {
+		date = e.StartAt.Add(-duration)
 	}
 
 	err = e.AddReminder(message, date)

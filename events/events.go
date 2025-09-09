@@ -45,13 +45,16 @@ func (e *Event) UpdateEvent(title string, dateStr string, priority Priority) err
 
 func (e *Event) AddReminder(message string, at time.Time) error {
 	if !IsValidTitle(message) {
-		return errors.New("не валидный заголовок события")
+		return errors.New("не валидный заголовок напоминания")
 	}
+
 	reminder, err := reminder.NewReminder(message, at)
 	if err != nil {
 		return err
 	}
+
 	e.Reminder = reminder
+	reminder.Start()
 	return nil
 }
 
