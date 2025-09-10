@@ -58,8 +58,12 @@ func (e *Event) AddReminder(message string, at time.Time) error {
 	return nil
 }
 
-func (e *Event) RemoveReminder() {
-	e.Reminder = nil
+func (e *Event) RemoveReminder() error {
+	if e.Reminder == nil {
+		return errors.New("напоминание не установлено")
+	}
+
+	return e.Reminder.Stop()
 }
 
 func getNextID() string {

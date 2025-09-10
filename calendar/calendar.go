@@ -99,6 +99,10 @@ func (c *Calendar) SetEventReminder(id string, message string, dateStr string) e
 	return err
 }
 
+func (c *Calendar) CancelEventReminder(id string) error {
+	return c.calendarEvents[id].RemoveReminder()
+}
+
 func (c *Calendar) GetEvents() []events.Event {
 	var events []events.Event
 	for _, event := range c.calendarEvents {

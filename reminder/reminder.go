@@ -34,8 +34,17 @@ func (r *Reminder) Send() {
 	r.Sent = true
 }
 
-func (r *Reminder) Stop() {
+func (r *Reminder) Stop() error {
+	if r.timer == nil {
+		return errors.New("timer для события не задан")
+	}
 
+	ok := r.timer.Stop()
+	if !ok {
+		return errors.New("не удалось остановить событие")
+	}
+
+	return nil
 }
 
 func (r *Reminder) Start() {

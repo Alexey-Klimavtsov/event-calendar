@@ -24,7 +24,8 @@ var suggestion = []prompt.Suggest{
 	{Text: "remove", Description: "Удалить событие"},
 	{Text: "update", Description: "Обновить событие"},
 	{Text: "help", Description: "Показать справку"},
-	{Text: "addreminder", Description: "Добавить напоминание"},
+	{Text: "addReminder", Description: "Добавить напоминание"},
+	{Text: "cancelReminder", Description: "Отменить напоминание"},
 	{Text: "exit", Description: "Выйти из программы"},
 }
 
@@ -80,6 +81,21 @@ func (c *Cmd) executor(input string) {
 			fmt.Println("Ошибка добавления напоминания:", err)
 		} else {
 			fmt.Println("Напоминание установлено")
+		}
+
+	case "cancelreminder":
+		fmt.Println("Выберите номер события для добавления напоминания или \"q\" для отмены")
+		id, err := chooseTask(c.calendar)
+		if err != nil {
+			fmt.Println(err)
+			return
+		}
+
+		err = c.calendar.CancelEventReminder(id)
+		if err != nil {
+			fmt.Println("Ошибка удаления напоминания:", err)
+		} else {
+			fmt.Println("Напоминание отменено")
 		}
 
 	case "remove":
