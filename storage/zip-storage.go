@@ -19,12 +19,19 @@ func NewZipStorage(filename string) *ZipStorage {
 
 func (z *ZipStorage) Save(data []byte) error {
 	f, err := os.Create(z.filename)
+	if err != nil {
+		return err
+	}
 	defer f.Close()
 
 	zw := zip.NewWriter(f)
 	defer zw.Close()
 
 	w, err := zw.Create("zip-data")
+	if err != nil {
+		return err
+	}
+
 	_, err = w.Write(data)
 	return err
 }

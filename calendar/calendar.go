@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/Alexey-Klimavtsov/event-calendar/events"
@@ -14,10 +15,11 @@ import (
 type Calendar struct {
 	calendarEvents map[string]*events.Event
 	storage        storage.Store
+	Notification   chan string
 }
 
 func NewCalendar(s storage.Store) *Calendar {
-	return &Calendar{calendarEvents: make(map[string]*events.Event), storage: s}
+	return &Calendar{calendarEvents: make(map[string]*events.Event), storage: s, Notification: make(chan string)}
 }
 
 func (c *Calendar) AddEvent(title string, dateStr string, priority events.Priority) (*events.Event, error) {
@@ -46,20 +48,20 @@ func (c *Calendar) DeleteEvent(id string) {
 func (c *Calendar) ShowEvents() {
 	countEvents := len(c.calendarEvents)
 	if countEvents == 0 {
-		fmt.Println("Список пуст")
+		c.Notify("Список пуст")
 		return
 	}
 
-	fmt.Println("В списке", countEvents, "событий:")
+	c.Notify("В списке " + strconv.Itoa(countEvents) + " событий:")
 	for _, event := range c.calendarEvents {
-		fmt.Println("\t", event.Title, "-", event.StartAt.Format("2006-01-02 15:04"))
+		c.Notify("\t" + event.Title + "-" + event.StartAt.Format("2006-01-02 15:04"))
 	}
 }
 
 func (c *Calendar) Save() error {
 	data, err := json.Marshal(c.calendarEvents)
 	if err != nil {
-		fmt.Println("Ошибка сериализации:", err)
+		c.Notify("Ошибка сериализации:" + err.Error())
 		return err
 	}
 
@@ -95,7 +97,7 @@ func (c *Calendar) SetEventReminder(id string, message string, dateStr string) e
 		date = e.StartAt.Add(-duration)
 	}
 
-	err = e.AddReminder(message, date)
+	err = e.AddReminder(message, date, c.Notify)
 	return err
 }
 
@@ -110,4 +112,8 @@ func (c *Calendar) GetEvents() []events.Event {
 	}
 
 	return events
+}
+
+func (c *Calendar) Notify(msg string) {
+	c.Notification <- msg
 }

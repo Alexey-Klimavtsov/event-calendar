@@ -2,20 +2,25 @@ package cmd
 
 import (
 	"bufio"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/Alexey-Klimavtsov/event-calendar/calendar"
 	"github.com/Alexey-Klimavtsov/event-calendar/events"
+	"github.com/Alexey-Klimavtsov/event-calendar/storage"
 	"github.com/c-bata/go-prompt"
 	"github.com/google/shlex"
 )
 
 type Cmd struct {
 	calendar *calendar.Calendar
+	wg       sync.WaitGroup
+	logs     *Logs
 }
 
 var suggestion = []prompt.Suggest{
@@ -27,18 +32,28 @@ var suggestion = []prompt.Suggest{
 	{Text: "addReminder", Description: "Добавить напоминание"},
 	{Text: "cancelReminder", Description: "Отменить напоминание"},
 	{Text: "exit", Description: "Выйти из программы"},
+	{Text: "log", Description: "Показать логи"},
 }
 
-func NewCmd(c *calendar.Calendar) *Cmd {
+func NewCmd(c *calendar.Calendar, s storage.Store) *Cmd {
+
+	logs := NewLogs(s)
 	return &Cmd{
 		calendar: c,
+		logs:     logs,
 	}
 }
 
 func (c *Cmd) executor(input string) {
+	input = strings.TrimSpace(input)
+	if input == "" {
+		return
+	}
+
+	c.logs.Add(input)
 	parts, err := shlex.Split(input)
 	if err != nil {
-		fmt.Println("Ошибка парсинга команды")
+		c.calendar.Notify("Ошибка парсинга команды")
 		return
 	}
 	cmd := strings.ToLower(parts[0])
@@ -46,7 +61,7 @@ func (c *Cmd) executor(input string) {
 	switch cmd {
 	case "add":
 		if len(parts) < 4 {
-			fmt.Println("Формат: add \"название события\" \"дата и время\" \"приоритет\"")
+			c.calendar.Notify("Формат: add \"название события\" \"дата и время\" \"приоритет\"")
 			return
 		}
 
@@ -56,101 +71,116 @@ func (c *Cmd) executor(input string) {
 
 		e, err := c.calendar.AddEvent(title, date, priority)
 		if err != nil {
-			fmt.Println("Ошибка добавления:", err)
+			c.calendar.Notify("Ошибка добавления: " + err.Error())
 		} else {
-			fmt.Println("Событие:", e.Title, "добавлено")
+			c.calendar.Notify("Событие: " + e.Title + " добавлено")
 		}
 
 	case "addreminder":
 		if len(parts) < 3 {
-			fmt.Println("Формат: addReminder \"текст напоминания\" \"дата и время или интервал до события\"")
+			c.calendar.Notify("Формат: addReminder \"текст напоминания\" \"дата и время или интервал до события\"")
 			return
 		}
 
 		title := parts[1]
 		dateStr := parts[2]
-		fmt.Println("Выберите номер события для добавления напоминания или \"q\" для отмены")
+		c.calendar.Notify("Выберите номер события для добавления напоминания или \"q\" для отмены")
 		id, err := chooseTask(c.calendar)
 		if err != nil {
-			fmt.Println(err)
+			c.calendar.Notify(err.Error())
 			return
 		}
 
 		err = c.calendar.SetEventReminder(id, title, dateStr)
 		if err != nil {
-			fmt.Println("Ошибка добавления напоминания:", err)
+			c.calendar.Notify("Ошибка добавления напоминания: " + err.Error())
 		} else {
-			fmt.Println("Напоминание установлено")
+			c.calendar.Notify("Напоминание установлено")
 		}
 
 	case "cancelreminder":
-		fmt.Println("Выберите номер события для добавления напоминания или \"q\" для отмены")
+		c.calendar.Notify("Выберите номер события для добавления напоминания или \"q\" для отмены")
 		id, err := chooseTask(c.calendar)
 		if err != nil {
-			fmt.Println(err)
+			c.calendar.Notify(err.Error())
 			return
 		}
 
 		err = c.calendar.CancelEventReminder(id)
 		if err != nil {
-			fmt.Println("Ошибка удаления напоминания:", err)
+			c.calendar.Notify("Ошибка удаления напоминания:" + err.Error())
 		} else {
-			fmt.Println("Напоминание отменено")
+			c.calendar.Notify("Напоминание отменено")
 		}
 
 	case "remove":
-		fmt.Println("Выберите номер события для удаления или \"q\" для отмены:")
+		c.calendar.Notify("Выберите номер события для удаления или \"q\" для отмены:")
 		id, err := chooseTask(c.calendar)
 		if err != nil {
-			fmt.Println(err)
+			c.calendar.Notify(err.Error())
 			return
 		}
 		c.calendar.DeleteEvent(id)
-		fmt.Println("событие удалено")
+		c.calendar.Notify("событие удалено")
 
 	case "update":
 		if len(parts) < 4 {
-			fmt.Println("Формат: add \"название события\" \"дата и время\" \"приоритет\"")
+			c.calendar.Notify("Формат: add \"название события\" \"дата и время\" \"приоритет\"")
 			return
 		}
 		title := parts[1]
 		date := parts[2]
 		priority := events.Priority(parts[3])
-		fmt.Println("Выберите номер события для update или \"q\" для отмены:")
+		c.calendar.Notify("Выберите номер события для update или \"q\" для отмены:")
 		id, err := chooseTask(c.calendar)
 		if err != nil {
-			fmt.Println(err)
+			c.calendar.Notify(err.Error())
 			return
 		}
 		c.calendar.EditEvent(id, title, date, priority)
 
 	case "list":
 		c.calendar.ShowEvents()
+	case "log":
+		c.logs.ShowLogs()
 
 	case "help":
 		for _, command := range suggestion {
-			fmt.Println(command.Text, "-", command.Description)
+			c.calendar.Notify(command.Text + " - " + command.Description)
 		}
 
 	case "exit":
 		c.calendar.Save()
+		c.SaveLogs()
+		close(c.calendar.Notification)
+		c.wg.Wait()
 		os.Exit(0)
 
 	default:
-		fmt.Println("Неизвестная команда:")
-		fmt.Println("Введите 'help' для списка команд")
+		c.calendar.Notify("Неизвестная команда:")
+		c.calendar.Notify("Введите 'help' для списка команд")
 
 	}
 
-	fmt.Println(">>", input)
+	c.calendar.Notify(">> " + input)
 }
 
 func (c *Cmd) completer(d prompt.Document) []prompt.Suggest {
-
 	return prompt.FilterHasPrefix(suggestion, d.GetWordBeforeCursor(), true)
 }
 
 func (c *Cmd) Run() {
+	c.wg.Add(1)
+
+	go func() {
+		defer c.wg.Done()
+		for msg := range c.calendar.Notification {
+			fmt.Println(msg)
+			c.logs.Add(msg)
+		}
+		fmt.Println("notification channel closed")
+	}()
+
 	p := prompt.New(
 		c.executor,
 		c.completer,
@@ -159,13 +189,34 @@ func (c *Cmd) Run() {
 	p.Run()
 }
 
+func (c *Cmd) LoadLogs() error {
+	data, err := c.logs.storage.Load()
+	if err != nil {
+		return err
+	}
+
+	err = json.Unmarshal(data, &c.logs.entries)
+	return err
+}
+
+func (c *Cmd) SaveLogs() error {
+	data, err := json.Marshal(c.logs.entries)
+	if err != nil {
+		c.calendar.Notify("Ошибка сериализации логов: " + err.Error())
+		return err
+	}
+
+	err = c.logs.storage.Save(data)
+	return err
+}
+
 func chooseTask(c *calendar.Calendar) (string, error) {
 	events := c.GetEvents()
 	for index, event := range events {
 		fmt.Printf("%d: - %s\n", index, event.Title)
 	}
 
-	fmt.Println(">")
+	c.Notify(">")
 	scanner := bufio.NewScanner(os.Stdin)
 	scanner.Scan()
 	text := scanner.Text()

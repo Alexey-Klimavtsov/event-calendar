@@ -2,27 +2,28 @@ package reminder
 
 import (
 	"errors"
-	"fmt"
 	"time"
 )
 
 type Reminder struct {
-	Message string
-	At      time.Time
-	Sent    bool
-	timer   *time.Timer
+	Message  string
+	At       time.Time
+	Sent     bool
+	timer    *time.Timer
+	notifier func(msg string)
 }
 
-func NewReminder(message string, at time.Time) (*Reminder, error) {
+func NewReminder(message string, at time.Time, notify func(msg string)) (*Reminder, error) {
 	timeNow := time.Now()
 	if timeNow.After(at) {
 		return nil, errors.New("назначена прошедшая дата")
 	}
 
 	return &Reminder{
-		Message: message,
-		At:      at,
-		Sent:    false,
+		Message:  message,
+		At:       at,
+		Sent:     false,
+		notifier: notify,
 	}, nil
 }
 
@@ -30,7 +31,7 @@ func (r *Reminder) Send() {
 	if r.Sent {
 		return
 	}
-	fmt.Println("Reminder!", r.Message)
+	r.notifier(r.Message)
 	r.Sent = true
 }
 
@@ -48,9 +49,9 @@ func (r *Reminder) Stop() error {
 }
 
 func (r *Reminder) Start() {
-	fmt.Println("Напомнить в:", r.At)
+	r.notifier("Напомнить в: " + r.At.String())
 	t0 := time.Now()
 	d := r.At.Sub(t0)
-	fmt.Println("duration:", d)
+	r.notifier("duration:" + d.String())
 	r.timer = time.AfterFunc(d, r.Send)
 }

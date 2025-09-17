@@ -13,10 +13,16 @@ func main() {
 	c := calendar.NewCalendar(s)
 	loadErr := c.Load()
 	if loadErr != nil {
-		fmt.Println("Ошибка загрузки данных:", loadErr)
+		fmt.Println("Ошибка загрузки events: " + loadErr.Error())
 	}
 
-	cli := cmd.NewCmd(c)
+	ls := storage.NewJsonStorage("logs.json")
+	cli := cmd.NewCmd(c, ls)
+	loadErr = cli.LoadLogs()
+	if loadErr != nil {
+		fmt.Println("Ошибка загрузки логов: " + loadErr.Error())
+	}
+
 	cli.Run()
 
 	defer func() {
