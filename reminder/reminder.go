@@ -2,6 +2,7 @@ package reminder
 
 import (
 	"errors"
+	"fmt"
 	"time"
 )
 
@@ -13,10 +14,14 @@ type Reminder struct {
 	notifier func(msg string)
 }
 
+var ErrDataMessage = errors.New("назначена прошедшая дата")
+var ErrFindTimer = errors.New("timer для события не задан")
+var ErrStopTimer = errors.New("не удалось остановить событие")
+
 func NewReminder(message string, at time.Time, notify func(msg string)) (*Reminder, error) {
 	timeNow := time.Now()
 	if timeNow.After(at) {
-		return nil, errors.New("назначена прошедшая дата")
+		return nil, fmt.Errorf("can't create reminder: %w", ErrDataMessage)
 	}
 
 	return &Reminder{
@@ -37,12 +42,12 @@ func (r *Reminder) Send() {
 
 func (r *Reminder) Stop() error {
 	if r.timer == nil {
-		return errors.New("timer для события не задан")
+		return fmt.Errorf("can't stop timer %w", ErrFindTimer)
 	}
 
 	ok := r.timer.Stop()
 	if !ok {
-		return errors.New("не удалось остановить событие")
+		return fmt.Errorf("can't stop timer %w", ErrStopTimer)
 	}
 
 	return nil

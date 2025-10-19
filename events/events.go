@@ -2,6 +2,7 @@ package events
 
 import (
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/Alexey-Klimavtsov/event-calendar/reminder"
@@ -15,6 +16,8 @@ type Event struct {
 	Priority Priority
 	Reminder *reminder.Reminder
 }
+
+var ErrTitleMessage = errors.New("не валидный заголовок напоминания")
 
 func NewEvent(title string, dateStr string, priority Priority) (*Event, error) {
 	date, err := ValidateEventData(title, dateStr, priority)
@@ -45,12 +48,12 @@ func (e *Event) UpdateEvent(title string, dateStr string, priority Priority) err
 
 func (e *Event) AddReminder(message string, at time.Time, notify func(msg string)) error {
 	if !IsValidTitle(message) {
-		return errors.New("не валидный заголовок напоминания")
+		return fmt.Errorf("can't create reminder: %w", ErrTitleMessage)
 	}
 
 	reminder, err := reminder.NewReminder(message, at, notify)
 	if err != nil {
-		return err
+		return fmt.Errorf("can't create reminder: %w", err)
 	}
 
 	e.Reminder = reminder

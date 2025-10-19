@@ -12,6 +12,7 @@ import (
 
 	"github.com/Alexey-Klimavtsov/event-calendar/calendar"
 	"github.com/Alexey-Klimavtsov/event-calendar/events"
+	"github.com/Alexey-Klimavtsov/event-calendar/logger"
 	"github.com/Alexey-Klimavtsov/event-calendar/storage"
 	"github.com/c-bata/go-prompt"
 	"github.com/google/shlex"
@@ -93,7 +94,11 @@ func (c *Cmd) executor(input string) {
 
 		err = c.calendar.SetEventReminder(id, title, dateStr)
 		if err != nil {
-			c.calendar.Notify("Ошибка добавления напоминания: " + err.Error())
+			if errors.Is(err, events.ErrTitleMessage) {
+				c.calendar.Notify("Слишком короткий текст напоминания")
+			} else {
+				c.calendar.Notify("Ошибка добавления напоминания: " + err.Error())
+			}
 		} else {
 			c.calendar.Notify("Напоминание установлено")
 		}
@@ -150,8 +155,14 @@ func (c *Cmd) executor(input string) {
 		}
 
 	case "exit":
+		logger.System("exit program")
 		c.calendar.Save()
 		c.SaveLogs()
+		err := logger.Close()
+		if err != nil {
+			c.calendar.Notify("Не удалось закрыть файл лога")
+		}
+
 		close(c.calendar.Notification)
 		c.wg.Wait()
 		os.Exit(0)
@@ -170,6 +181,7 @@ func (c *Cmd) completer(d prompt.Document) []prompt.Suggest {
 }
 
 func (c *Cmd) Run() {
+	logger.System("Start command line")
 	c.wg.Add(1)
 
 	go func() {

@@ -5,12 +5,17 @@ import (
 
 	"github.com/Alexey-Klimavtsov/event-calendar/calendar"
 	"github.com/Alexey-Klimavtsov/event-calendar/cmd"
+	"github.com/Alexey-Klimavtsov/event-calendar/logger"
 	"github.com/Alexey-Klimavtsov/event-calendar/storage"
 )
 
 func main() {
-	s := storage.NewJsonStorage("calendar.json")
+	logger.InitLogger("app.log")
+	logger.System("start program")
+	storageFileName := "calendar.json"
+	s := storage.NewJsonStorage(storageFileName)
 	c := calendar.NewCalendar(s)
+	logger.Info("created storage with file: " + storageFileName)
 	loadErr := c.Load()
 	if loadErr != nil {
 		fmt.Println("Ошибка загрузки events: " + loadErr.Error())
